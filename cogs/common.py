@@ -56,7 +56,7 @@ async def deck_autocomplete(itr: Itr, current: str) -> list[app_commands.Choice[
 
 async def song_autocomplete(itr: Itr, current: str) -> list[app_commands.Choice[str]]:
     """Autocomplete for a ``song`` option: songs of the chosen artist matching what was
-    typed.
+    typed, or, with no artist chosen yet, songs of every artist as "Artist - Song".
     """
     key = selected_game(itr)
     search = itr.client.search.game(key) if key else None
@@ -65,7 +65,7 @@ async def song_autocomplete(itr: Itr, current: str) -> list[app_commands.Choice[
     deck = _int(getattr(itr.namespace, "artist", None))
     return [
         app_commands.Choice(name=hit.choice_name, value=str(hit.code))
-        for hit in search.songs(current, deck)
+        for hit in search.songs(current, deck, with_artist=deck is None)
     ]
 
 

@@ -14,7 +14,7 @@ from games.data.decks import Deck, Song
 from games.index import Index
 from games.models import Game
 from ui.images import Upload, files, prepare
-from ui.song import song_embed
+from ui.song import note_counts, song_embed
 from ui.text import long_date, timestamp
 
 if TYPE_CHECKING:
@@ -68,14 +68,7 @@ def build_embed(
     """
     game = index.game
     embed = song_embed(index, deck, song, stat, slot_name(game, when), icon, thumbnail)
-    counts = (
-        " / ".join(
-            str(n) for n in stat.notes.values()
-        )  # in chart order, as v0 showed them
-        if stat and stat.notes
-        else "Unknown"
-    )
-    embed.add_field(name="Note Count", value=counts)
+    embed.add_field(name="Note Count", value=note_counts(stat))
     embed.add_field(
         name="Artist Last Appearance",
         value=last_text(reset_time(game, last.deck)),

@@ -21,7 +21,7 @@ from games.data.decks import Deck, Song
 from games.index import Index
 from ui.images import Upload, files, prepare
 from ui.pages import Paginator, page_count, slice_page
-from ui.song import song_embed
+from ui.song import note_counts, song_embed
 from ui.text import escape, md
 
 if TYPE_CHECKING:
@@ -103,10 +103,7 @@ def detail_embed(
         levels = " / ".join(sorted(stat.notes))
         if levels != STANDARD_LEVELS:
             embed.add_field(name="Difficulty Levels", value=levels)
-        counts = " / ".join(f"{n:,}" for n in sorted(stat.notes.values()))
-    else:
-        counts = "Unknown"
-    embed.add_field(name="Note Count", value=counts)
+    embed.add_field(name="Note Count", value=note_counts(stat))
     embed.add_field(name="Album", value=escape(song.album or "Unknown"), inline=False)
     embed.add_field(
         name="Release Date",

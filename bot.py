@@ -13,6 +13,8 @@ from discord.ext import commands
 from cogs.status import STATUS_TZ, announce, stop_message
 from config import Settings
 from db import Database
+from db.outage import is_outage
+from errors import CommandTree, tell_maintenance_in
 from extensions import EXTENSIONS
 from games.api.accounts import Accounts
 from games.api.crypto import Cipher
@@ -69,6 +71,7 @@ class dBot(commands.Bot):
     def __init__(self, settings: Settings) -> None:
         super().__init__(
             command_prefix=["db!", "DB!", "dB!", "Db!"],
+            tree_cls=CommandTree,
             help_command=None,
             intents=discord.Intents(
                 guilds=True,
@@ -122,6 +125,14 @@ class dBot(commands.Bot):
         /,
     ) -> None:
         if isinstance(exception, IGNORED_COMMAND_ERRORS):
+            return
+        if is_outage(exception):
+            logger.warning(
+                "The database is unreachable (%s): %s",
+                context.command,
+                exception.__cause__ or exception,
+            )
+            await tell_maintenance_in(context)
             return
         raise exception
 

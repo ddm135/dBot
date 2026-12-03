@@ -8,6 +8,16 @@ from games.index import Index
 from ui.text import escape, md
 
 
+def note_counts(stat: SongStat | None) -> str:
+    """A song's note counts as "100 / 200 / 300", fewest first (the harder the chart,
+    the more notes), or "Unknown". The stored order is not the chart order, so the
+    difficulty names are not relied on.
+    """
+    if not stat or not stat.notes:
+        return "Unknown"
+    return " / ".join(f"{n:,}" for n in sorted(stat.notes.values()))
+
+
 def song_embed(
     index: Index,
     deck: Deck,

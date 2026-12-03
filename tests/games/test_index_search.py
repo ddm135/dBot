@@ -402,3 +402,19 @@ def test_hidden_songs_and_decks_are_marked_where_users_see_them():
     embed = song_embed(index, index.decks.decks[2], dynamite, None, "SSL", None)
     assert embed.title == "BTS (Hidden)"
     assert "Dynamite (Hidden)" in (embed.description or "")
+
+
+def test_songs_can_be_labelled_with_their_artist():
+    s = search_for()
+    assert [h.label for h in s.songs("", with_artist=True)] == [
+        "TWICE - Cheer Up",
+        "TWICE - Fancy",
+        "BTS - Dynamite",
+    ]
+    (hit,) = s.songs("dyn", with_artist=True)
+    assert hit.choice_name == "BTS - Dynamite (Hidden)" and hit.code == 200
+    assert [h.label for h in s.songs("", deck_code=1, with_artist=True)] == [
+        "TWICE - Cheer Up",
+        "TWICE - Fancy",
+    ]
+    assert [h.label for h in s.songs("cheer")] == ["Cheer Up"]  # plain by default

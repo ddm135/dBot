@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from db import migrate
+from db import migrate, song_stats
 from db.bonus_pings import PingPreferences
 from db.migrations import MIGRATIONS
 from db.word_pings import WordPings, normalize, word_pattern
@@ -358,3 +358,50 @@ async def test_song_stats_are_saved_by_song_and_versioned(database):
     other = type(stats)(database.pool)
     await other.load("SM")
     assert await other.save("SM", await other.load("SM")) == 0
+
+
+async def test_song_stats_load_reads_rows_only_when_the_version_changed(
+    database, monkeypatch
+):
+    stats = database.song_stats
+    reads = []
+    real = song_stats._LOAD
+
+    class Spy:
+        async def fetch(self, conn, game):
+            reads.append(game)
+            return await real.fetch(conn, game)
+
+    monkeypatch.setattr(song_stats, "_LOAD", Spy())
+    docs = {"1": {"duration": "3:21"}, "2": {"x": 1}}
+    await stats.save("SM", docs)
+    assert await stats.load("SM") == docs and len(reads) == 1  # a save alone: unknown
+    loaded = await stats.load("SM")
+    assert loaded == docs and len(reads) == 1  # nothing changed: no rows read
+    loaded["1"]["duration"] = "9:99"  # what it hands out is its own copy
+    assert (await stats.load("SM"))["1"] == {"duration": "3:21"}
+    docs["2"] = {"x": 2}
+    await stats.save("SM", docs)
+    assert (await stats.load("SM"))["2"] == {"x": 2} and len(reads) == 1  # our own save
+    other = type(stats)(database.pool)  # another instance changes it
+    changed = await other.load("SM")
+    changed["1"] = {"duration": "1:00"}
+    await other.save("SM", changed)
+    assert (await stats.load("SM"))["1"] == {"duration": "1:00"}
+    assert len(reads) == 3
+
+
+async def test_a_failed_song_stats_save_is_tried_again(database, monkeypatch):
+    stats = database.song_stats
+    real = song_stats._SAVE_SONG
+
+    class Broken:
+        async def executemany(self, conn, args):
+            raise OSError("down")
+
+    monkeypatch.setattr(song_stats, "_SAVE_SONG", Broken())
+    with pytest.raises(OSError):
+        await stats.save("SM", {"1": {"x": 1}})
+    monkeypatch.setattr(song_stats, "_SAVE_SONG", real)
+    assert await stats.save("SM", {"1": {"x": 1}}) == 1
+    assert await stats.load("SM") == {"1": {"x": 1}}

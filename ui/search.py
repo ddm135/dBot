@@ -1,7 +1,7 @@
 """Searching decks and songs by name, in any language, plus aliases."""
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from db.names import Aliases, AliasKind
 from games.data.decks import HIDDEN_SUFFIX, Deck, Song, clean, name_key
@@ -79,7 +79,9 @@ class Search:
     ) -> None:
         self._decks: list[_Entry] = []
         self._songs: list[_Entry] = []
+        self._deck_labels: dict[int, str] = {}
         for deck in index.decks:
+            self._deck_labels[deck.code] = deck.label
             self._decks.append(_deck_entry(index, deck, aliases))
             for song in deck.songs:
                 self._songs.append(_song_entry(index, song, aliases))
@@ -89,14 +91,32 @@ class Search:
         return _search(self._decks, query, limit)
 
     def songs(
-        self, query: str, deck_code: int | None = None, limit: int = MAX_RESULTS
+        self,
+        query: str,
+        deck_code: int | None = None,
+        limit: int = MAX_RESULTS,
+        *,
+        with_artist: bool = False,
     ) -> list[Hit]:
+        """The songs matching ``query`` (of one deck, if given), best first. With
+        ``with_artist`` each label reads "Artist - Song", for when the artist is not
+        known and songs of different artists share a list.
+        """
         pool = (
             self._songs
             if deck_code is None
             else [e for e in self._songs if e.hit.deck_code == deck_code]
         )
-        return _search(pool, query, limit)
+        hits = _search(pool, query, limit)
+        if not with_artist:
+            return hits
+        return [
+            replace(
+                hit,
+                label=f"{self._deck_labels.get(hit.deck_code or -1, '?')} - {hit.label}",
+            )
+            for hit in hits
+        ]
 
 
 def _deck_entry(

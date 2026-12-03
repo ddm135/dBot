@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from discord import app_commands
 
 from cogs.bonus import Bonus
+from cogs.common import song_autocomplete
 from cogs.info import Info
 from games.charts.song_stats import SongStatsStore
 from games.index import Indexes
@@ -225,3 +226,22 @@ async def test_info_attaches_decoded_images(tmp_path, database):
     _, kwargs = itr.last
     assert kwargs["embed"].author.icon_url == "attachment://emblem_e.png"
     assert [f.filename for f in kwargs["files"]] == ["emblem_e.png"]
+
+
+async def test_song_autocomplete_names_the_artist_only_when_none_is_chosen(
+    tmp_path, database
+):
+    bot = world(tmp_path, database)
+    itr = Itr()
+    itr.client = bot
+    itr.namespace = SimpleNamespace(game="SM")
+    names = [c.name for c in await song_autocomplete(itr, "cheer")]
+    assert names == ["TWICE - Cheer Up"]
+
+    itr.namespace = SimpleNamespace(game="SM", artist="1")
+    assert [c.name for c in await song_autocomplete(itr, "cheer")] == ["Cheer Up"]
+
+    itr.namespace = SimpleNamespace(game="SM", artist="")  # cleared again
+    assert [c.name for c in await song_autocomplete(itr, "cheer")] == [
+        "TWICE - Cheer Up"
+    ]

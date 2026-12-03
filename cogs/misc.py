@@ -16,7 +16,7 @@ type Ctx = commands.Context[dBot]
 MOTS7_RELEASE = datetime(2020, 2, 21, tzinfo=KST)
 LP_RELEASE = datetime(2020, 11, 30, tzinfo=KST)
 BAEMON_DEBUT = datetime(2024, 4, 1, tzinfo=KST)
-BONUSBOT_DEATH = datetime(2025, 3, 24, 6, 35, tzinfo=KST)
+BONUSBOT_DEATH = datetime(2026, 10, 11, 2, 0, tzinfo=KST)
 
 
 def days_since(moment: datetime, now: datetime | None = None) -> int:
