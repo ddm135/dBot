@@ -3,10 +3,9 @@ import gzip
 import json
 
 import pytest
-from Cryptodome.Cipher import AES
-from Cryptodome.Util.Padding import pad
 
 from games.api.crypto import Cipher, CryptoError, random_iv
+from tests.fakes import aes_ecb
 
 KEY = b"0123456789abcdef0123456789abcdef"
 cipher = Cipher(KEY)
@@ -50,8 +49,7 @@ def test_binary_bodies_carry_their_iv_in_front():
 
 
 def table_bytes(items, key=KEY):
-    raw = AES.new(key, AES.MODE_ECB).encrypt(pad(json.dumps(items).encode(), 16))
-    return gzip.compress(base64.b64encode(raw))
+    return gzip.compress(base64.b64encode(aes_ecb(key, json.dumps(items).encode())))
 
 
 def test_a_data_table_is_gzip_of_base64_of_ecb_and_keyed_by_code():
@@ -69,3 +67,29 @@ def test_bad_tables_are_crypto_errors():
     ):
         with pytest.raises(CryptoError):
             cipher.decode_table(content)
+
+
+# NIST SP 800-38A, AES-128 (F.1.1 ECB, F.2.1 CBC), first block: an answer that comes
+# from neither this code nor the library it uses.
+NIST_KEY = bytes.fromhex("2b7e151628aed2a6abf7158809cf4f3c")
+NIST_PLAIN = bytes.fromhex("6bc1bee22e409f96e93d7e117393172a")
+NIST_IV = bytes.fromhex("000102030405060708090a0b0c0d0e0f")
+
+
+def test_cbc_matches_the_nist_test_vector():
+    sealed = Cipher(NIST_KEY).encrypt_cbc(NIST_PLAIN, NIST_IV)
+    first = base64.b64decode(sealed)[:16]  # a padding block follows
+    assert first == bytes.fromhex("7649abac8119b246cee98e9b12e9197d")
+    assert Cipher(NIST_KEY).decrypt_cbc(sealed, NIST_IV) == NIST_PLAIN
+
+
+def test_ecb_matches_the_nist_test_vector():
+    encrypted = aes_ecb(NIST_KEY, NIST_PLAIN)
+    assert encrypted[:16] == bytes.fromhex("3ad77bb40d7a3660a89ecaf32466ef97")
+    assert Cipher(NIST_KEY).decrypt_ecb(base64.b64encode(encrypted)) == NIST_PLAIN
+
+
+def test_all_three_aes_key_sizes_round_trip():
+    for size in (16, 24, 32):
+        key = Cipher(b"k" * size)
+        assert key.unseal(key.seal(b"data" * 9)) == b"data" * 9

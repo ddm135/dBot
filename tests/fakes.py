@@ -6,6 +6,9 @@ from types import SimpleNamespace
 
 import grpc
 import httpx
+from cryptography.hazmat.primitives import padding
+from cryptography.hazmat.primitives.ciphers import Cipher as AesCipher
+from cryptography.hazmat.primitives.ciphers import algorithms, modes
 
 from games.api.crypto import Cipher
 from games.api.magic_onion import pack, unpack
@@ -53,6 +56,17 @@ class Itr:
     @property
     def last(self):
         return self.followup.calls[-1]
+
+
+def aes_ecb(key: bytes, plain: bytes) -> bytes:
+    """AES-ECB with PKCS7 padding, as the games' data tables are made; written
+    straight against ``cryptography``, so the tests do not lean on the code they test.
+    """
+    padder = padding.PKCS7(128).padder()
+    encryptor = AesCipher(algorithms.AES(key), modes.ECB()).encryptor()
+    return encryptor.update(padder.update(plain) + padder.finalize()) + (
+        encryptor.finalize()
+    )
 
 
 def make_apk(members: dict[str, bytes]) -> bytes:

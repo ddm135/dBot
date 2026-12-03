@@ -22,6 +22,7 @@ from games.errors import ManifestError, ServiceError
 from games.media.apks import SETTINGS_MEMBER, ApkStore
 from games.models import Game
 from games.registry import GAMES
+from ops.tuning import freeze_heap
 
 logger = logging.getLogger(__name__)
 
@@ -245,7 +246,9 @@ class DataService:
         ]
 
     async def sync_all(self) -> None:
-        """The first sync: the basic one, then the tables. Sets ``ready`` however it ends."""
+        """The first sync: the basic one, then the tables, then the loaded tables are
+        taken out of the collector's sight. Sets ``ready`` however it ends.
+        """
         try:
             for key in await self.sync_basic():
                 logger.warning("%s: No basic data yet.", key)
@@ -256,4 +259,8 @@ class DataService:
         except BaseException:
             self.ready.set()
             raise
+        # The tables are loaded. Until the heap is frozen, every bundle another task
+        # reads starts a collection that walks them all, holding the interpreter for a
+        # second or more; and the tasks are let go by ``ready``, so do it first.
+        freeze_heap()
         self.ready.set()

@@ -5,36 +5,43 @@ description = "Add your description here"
 readme = "README.md"
 authors = [{ name = "ddm135 | Aut", email = "ddm135@outlook.com" }]
 requires-python = ">=3.14"
+classifiers = [
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+]
 dependencies = [
-    "asyncpg>=0.32.0",
+    "aiohttp>=3.14.5",
+    "asyncpg>=0.32",
     "asyncpg-typed>=0.1.7",
+    "cryptography>=51",
     "discord-py>=2.7.1",
-    "google-api-python-client>=2.202.0",
-    "google-auth>=2.63.1",
-    "gplaydl>=4.4.0",
-    "grpcio>=1.85.4",
-    "httpx>=0.28.1",
+    "google-api-python-client>=2.202",
+    "google-auth>=2.63.2",
+    "gplaydl>=4.4",
+    "grpcio>=1.86",
+    "httpx>=0.29",
     "msgpack>=1.2.4",
     "packaging>=26.4",
-    "pycryptodomex>=3.24.2",
+    "psutil>=7.2.2",
     "python-dotenv>=1.2.4",
-    "soundfile>=0.14.0",
     "tenacity>=9.2.1",
     "tzdata>=2026.6",
     "unitypy>=1.25.4",
-    "valkey[libvalkey]>=6.2.0 ; sys_platform == 'win32'",
-    "valkey-glide>=2.6.0 ; sys_platform != 'win32'",
-    "psutil>=7.2.2",
+    "valkey[libvalkey]>=6.2; sys_platform=='win32'",
+    "valkey-glide>=2.6; sys_platform!='win32'",
 ]
 
 [dependency-groups]
 dev = [
-    "asyncpg-stubs>=0.32.0",
-    "google-api-python-client-stubs>=1.40.0",
-    "msgpack-types>=0.8.0",
+    "asyncpg-stubs>=0.32",
+    "google-api-python-client-stubs>=1.40",
+    "msgpack-types>=0.8",
     "mypy>=2.4.1",
-    "pytest>=9.2.0",
-    "pytest-asyncio>=1.5.0",
+    "pillow>=13",
+    "pyproject-fmt>=2.31.4",
+    "pytest>=9.2",
+    "pytest-asyncio>=1.5",
     "ruff>=0.17.6",
     "types-grpcio>=1.85.0.20261122",
     "types-psutil>=7.2.2.20261122",
@@ -42,16 +49,9 @@ dev = [
 
 [tool.ruff]
 extend-exclude = ["tests/reference"]
-
-[tool.ruff.lint]
-extend-select = ["I", "TID252"]
-
-[tool.ruff.lint.flake8-tidy-imports]
-ban-relative-imports = "all"
+lint.extend-select = ["I", "TID252"]
+lint.flake8-tidy-imports.ban-relative-imports = "all"
 
 [tool.mypy]
-exclude = ["^tests/", "^v0/", "(^|/)test[^/]*\\.py$"]
-
-[[tool.mypy.overrides]]
-module = ["gplaydl.*"]
-ignore_missing_imports = true
+exclude = ["(^|/)test[^/]*\\.py$", "^tests/", "^v0/"]
+overrides = [{ module = ["gplaydl.*"], ignore_missing_imports = true }]

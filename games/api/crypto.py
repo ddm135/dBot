@@ -9,10 +9,13 @@ import string
 import zlib
 from typing import Any
 
-from Cryptodome.Cipher import AES
-from Cryptodome.Util.Padding import pad, unpad
+from cryptography.hazmat.primitives import padding
+from cryptography.hazmat.primitives.ciphers import Cipher as AesCipher
+from cryptography.hazmat.primitives.ciphers import algorithms, modes
 
-IV_LENGTH = AES.block_size  # 16
+BLOCK_BITS = algorithms.AES.block_size  # 128
+IV_LENGTH = BLOCK_BITS // 8  # 16
+KEY_LENGTHS = (16, 24, 32)  # AES-128, -192 and -256
 _IV_ALPHABET = string.ascii_uppercase
 
 
@@ -36,24 +39,26 @@ class Cipher:
     """AES as the games use it: ECB for the tables, CBC for the server calls."""
 
     def __init__(self, key: bytes) -> None:
-        if len(key) not in AES.key_size:
+        if len(key) not in KEY_LENGTHS:
             raise CryptoError(
                 f"The AES key must be 16, 24 or 32 bytes long, not {len(key)}."
             )
         self._key = key
 
     def _encrypt_cbc(self, data: bytes, iv: bytes) -> bytes:
-        return AES.new(self._key, AES.MODE_CBC, iv).encrypt(pad(data, AES.block_size))
+        padder = padding.PKCS7(BLOCK_BITS).padder()
+        padded = padder.update(data) + padder.finalize()
+        encryptor = AesCipher(algorithms.AES(self._key), modes.CBC(iv)).encryptor()
+        return encryptor.update(padded) + encryptor.finalize()
 
     def _decrypt(self, data: bytes, iv: bytes | None = None) -> bytes:
         """CBC with an IV, ECB without."""
+        mode = modes.CBC(iv) if iv is not None else modes.ECB()
         try:
-            cipher = (
-                AES.new(self._key, AES.MODE_CBC, iv)
-                if iv is not None
-                else AES.new(self._key, AES.MODE_ECB)
-            )
-            return unpad(cipher.decrypt(data), AES.block_size)
+            decryptor = AesCipher(algorithms.AES(self._key), mode).decryptor()
+            padded = decryptor.update(data) + decryptor.finalize()
+            unpadder = padding.PKCS7(BLOCK_BITS).unpadder()
+            return unpadder.update(padded) + unpadder.finalize()
         except ValueError as exc:  # bad length or padding
             raise CryptoError(f"Could not decrypt the data: {exc}") from exc
 

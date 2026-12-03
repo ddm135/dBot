@@ -5,8 +5,6 @@ from dataclasses import replace
 from datetime import date
 
 import httpx
-from Cryptodome.Cipher import AES
-from Cryptodome.Util.Padding import pad
 
 from games.api.crypto import Cipher
 from games.api.manifest import Manifest
@@ -15,7 +13,7 @@ from games.index import build_index
 from games.registry import GAMES
 from games.service import DataService
 from tests.data import FIXTURES
-from tests.fakes import Platform, serve_grpc
+from tests.fakes import Platform, aes_ecb, serve_grpc
 
 BL_FIXTURES = FIXTURES / "bl"
 BL = GAMES["BL"]
@@ -30,10 +28,7 @@ ANSWER = {
 
 def encode_table(entries: list[dict], key: bytes) -> bytes:
     """The game's table format: gzip of base64 of AES-ECB of the JSON."""
-    raw = AES.new(key, AES.MODE_ECB).encrypt(
-        pad(json.dumps(entries).encode(), AES.block_size)
-    )
-    return gzip.compress(base64.b64encode(raw))
+    return gzip.compress(base64.b64encode(aes_ecb(key, json.dumps(entries).encode())))
 
 
 def locale_bin(key: bytes) -> bytes:

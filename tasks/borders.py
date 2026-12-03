@@ -11,8 +11,7 @@ import discord
 
 from channels import find_channel
 from discord_ids import BORDER_CHANNEL_ID
-from games.media.borders import border_files
-from games.media.borders import old_name as _old_name
+from games.media.borders import border_files, old_name
 from games.media.bundles import BuiltInBundle, BundleError
 from games.media.drive import BorderFolder, Drive, StoredFile, fingerprint
 from games.service import State
@@ -103,7 +102,7 @@ class Borders(HourlyTask):
             image = picture.data
             note = ""
             if name in have:
-                old = _old_name(name, have)
+                old = old_name(name, have)
                 await folder.rename(have[name].id, old)
                 note = " (updated)"
             link = await folder.upload(
