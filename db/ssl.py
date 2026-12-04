@@ -8,6 +8,8 @@ from asyncpg_typed import sql
 
 
 class LastAppearance(NamedTuple):
+    """The days a song and its deck were last pinned (None: never)."""
+
     # The names are the column names of ``_LAST``.
     song: date | None
     deck: date | None
@@ -34,13 +36,6 @@ _PINNED_ON = sql(
     t"SELECT true FROM ssl_history WHERE game = {1} AND day = {2}",
     args=tuple[str, date],
     result=bool,
-)
-
-# Also used by the v0 import: an existing day is kept.
-INSERT_MISSING = sql(
-    t"INSERT INTO ssl_history (game, day, song_code, deck_code) "
-    t"VALUES ({1}, {2}, {3}, {4}) ON CONFLICT DO NOTHING",
-    args=tuple[str, date, int, int],
 )
 
 

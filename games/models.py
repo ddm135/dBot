@@ -189,10 +189,6 @@ class Game:
         """A date in the way the game's own sheets write it."""
         return value.strftime(self.date_format)
 
-    def parse_date(self, text: str) -> datetime:
-        """A date as the game writes it, in the game's timezone."""
-        return datetime.strptime(text, self.date_format).replace(tzinfo=self.timezone)
-
 
 type Entry = Mapping[str, Any]  # one row of a game table
 type Tables = Mapping[str, Mapping[str, Entry]]  # the game tables, by name

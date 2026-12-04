@@ -6,13 +6,13 @@ asyncpg==0.32.0
     # via dbot (pyproject.toml)
 asyncpg-typed==0.1.7
     # via dbot (pyproject.toml)
-cryptography==51.0.0
+cryptography==51.0.1
     # via dbot (pyproject.toml)
 discord-py==2.7.1
     # via dbot (pyproject.toml)
-google-api-python-client==2.202.0
+google-api-python-client==2.203.0
     # via dbot (pyproject.toml)
-google-auth==2.63.2
+google-auth==2.63.3
     # via dbot (pyproject.toml)
 gplaydl==4.4.0
     # via dbot (pyproject.toml)

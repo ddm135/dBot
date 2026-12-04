@@ -83,6 +83,7 @@ class Pinata(commands.Cog):
         time=[time(hour=h, minute=m) for h in range(24) for m in range(0, 60, 10)]
     )
     async def open_boxes(self) -> None:
+        """Open today's boxes: post the prizes the day has."""
         await self.bot.wait_until_ready()
         prizes = PRIZES.get(day_key(self._clock()), ())
         if not prizes:

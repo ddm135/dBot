@@ -40,7 +40,7 @@ Every file goes at the same path in the project. All are LF.
 
 **New, game logic (pure, no Discord):** `games/decks.py`, `games/bonuses.py`, `games/scoring.py`, `games/notices.py`, `games/index.py`, `games/songstats.py`, `games/accounts.py`, `games/ssleague.py`.
 
-**New, storage:** `db/` (`__init__`, `database`, `migrations`, `wordpings`, `roles`, `ssl`, `bonuspings`, `misc`, `legacy`), `scripts/import_v0.py`.
+**New, storage:** `db/` (`__init__`, `database`, `migrations`, `wordpings`, `roles`, `ssl`, `bonuspings`, `misc`).
 
 **New, Discord layer:** `cogs/` (`common`, `info`, `bonus`, `ping`, `role`, `ssl`, `admin`, `misc`, `status`), `ui/` (`text`, `pages`, `bonus`), `tasks/notify_bonus.py`, `tasks/pin_ssl.py`, `search.py`, `ssl_pins.py`, `extensions.py`.
 
@@ -91,11 +91,7 @@ Tables: `word_pings`, `word_ping_ignores`, `stored_roles`, `ssl_history`, `bonus
 New environment variables: `POSTGRES_DATABASE` (defaults to the username) and `POSTGRES_TLS`.
 
 ### Migrating v0 data
-After the bot has synced game data once:
-
-    uv run python -m scripts.import_v0 --data-dir ./data
-
-It reads v0's `credentials`, `word_pings`, `roles`, `ssleagues`, `live_theme` and `notify_bonus` JSON files, maps artist names to deck codes, and prints anything it could not match. It is safe to run twice.
+Done: the one-off importer (`scripts/import_v0.py`, `db/legacy.py`) has been removed.
 
 ---
 

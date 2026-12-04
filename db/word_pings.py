@@ -74,15 +74,6 @@ _UNIGNORE = sql(
     args=tuple[int, int, str, int, list[str]],
 )
 
-# Also used by the v0 import: counts only go up, so the larger one is kept.
-IMPORT_PING = sql(
-    t"INSERT INTO word_pings (guild_id, user_id, word, count) VALUES ({1}, {2}, {3}, {4}) "
-    t"ON CONFLICT (guild_id, user_id, word) "
-    t"DO UPDATE SET count = GREATEST(word_pings.count, EXCLUDED.count)",
-    args=tuple[int, int, str, int],
-)
-IMPORT_IGNORE = _IGNORE
-
 
 def normalize(word: str) -> str:
     """Pings are case-insensitive, so words are stored lower-cased."""

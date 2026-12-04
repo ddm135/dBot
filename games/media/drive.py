@@ -43,7 +43,7 @@ class StoredFile:
     """A file in the Drive folder: its id and where it came from."""
 
     id: str
-    source: str | None  # None for a file uploaded before sources were recorded
+    source: str | None  # None if the file records none
 
 
 class BorderFolder(Protocol):
@@ -160,14 +160,4 @@ class Drive:
         """Give an existing file a new name."""
         await self._execute(
             self._files.update(fileId=file_id, body={"name": name}, fields="id")
-        )
-
-    async def set_source(self, file_id: str, source: str) -> None:
-        """Record where an existing file came from."""
-        await self._execute(
-            self._files.update(
-                fileId=file_id,
-                body={"appProperties": {SOURCE: source}},
-                fields="id",
-            )
         )

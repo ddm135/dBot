@@ -4,9 +4,10 @@ import logging
 from typing import Any
 
 import discord
-from db.outage import is_outage
 from discord import app_commands
 from discord.ext import commands
+
+from db.outage import is_outage
 
 logger = logging.getLogger(__name__)
 

@@ -16,7 +16,6 @@ _REMOVE = sql(
     args=tuple[int, list[int]],
 )
 
-# Also used by the v0 import.
 INSERT_IGNORING = sql(
     t"INSERT INTO stored_roles (user_id, role_id) VALUES ({1}, {2}) ON CONFLICT DO NOTHING",
     args=tuple[int, int],

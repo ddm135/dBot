@@ -4,7 +4,7 @@ Only the preferred instance does this (and downloads the border bundles)."""
 
 import asyncio
 import logging
-from pathlib import PurePosixPath
+import time
 from typing import TYPE_CHECKING, Any
 
 import discord
@@ -13,7 +13,7 @@ from channels import find_channel
 from discord_ids import BORDER_CHANNEL_ID
 from games.media.borders import border_files, old_name
 from games.media.bundles import BuiltInBundle, BundleError
-from games.media.drive import BorderFolder, Drive, StoredFile, fingerprint
+from games.media.drive import BorderFolder, Drive, fingerprint
 from games.service import State
 from tasks.hourly import HourlyTask
 from ui.text import md
@@ -22,6 +22,13 @@ if TYPE_CHECKING:
     from bot import dBot
 
 logger = logging.getLogger(__name__)
+
+# After each border the task rests as long as the process spent on it (at most this
+# many seconds). Decoding and uploading hundreds of borders back to back uses the
+# host's whole CPU allowance, and the host then freezes every thread, the event loop
+# and its commands too, for a second or more at a time.
+REST_AFTER_WORK = 1.0
+MAX_REST = 5.0
 
 
 class Borders(HourlyTask):
@@ -76,17 +83,12 @@ class Borders(HourlyTask):
             return 0
         folder_id = await folder.game_folder(game.name)
         have = await folder.files(folder_id)
-        await _adopt_numbered(folder, have, wanted)
-        # New ones, and ones the game has republished under the same name. A file
-        # from before sources were recorded is left alone: it cannot be compared.
+        # New ones, and ones the game has republished under the same name (what the
+        # file records as its source is not what the catalog says now).
         todo = {
             name: key
             for name, key in wanted.items()
-            if name not in have
-            or (
-                have[name].source is not None
-                and have[name].source not in (sources[name], fingerprint(sources[name]))
-            )
+            if name not in have or have[name].source != fingerprint(sources[name])
         }
         if not todo:
             return 0
@@ -96,6 +98,7 @@ class Borders(HourlyTask):
         logger.info("%s: Uploading %d borders.", game.key, len(todo))
         announced = 0
         for name, key in todo.items():
+            started = time.process_time()
             picture = await self.bot.images.from_catalog(game.key, key)
             if picture is None or picture.data is None:
                 continue
@@ -110,6 +113,8 @@ class Borders(HourlyTask):
             )
             await channel.send(md(t"{game.name}: {name}{note}\n<{link}>"))
             announced += 1
+            spent = time.process_time() - started
+            await asyncio.sleep(min(spent * REST_AFTER_WORK, MAX_REST))
         return announced
 
     async def _keep_bundles(self, game_key: str, catalog: Any, keys: Any) -> None:
@@ -125,24 +130,6 @@ class Borders(HourlyTask):
                 await self.bot.bundles.fetch(game_key, url)
             except (BundleError, BuiltInBundle) as exc:
                 logger.warning("%s: Border bundle %s: %s", game_key, url, exc)
-
-
-async def _adopt_numbered(
-    folder: BorderFolder, have: dict[str, StoredFile], wanted: dict[str, str]
-) -> None:
-    """Rename files kept as "<number>.png" to their "<number> - <name>.png".
-
-    Borders used to be kept under their number alone; renaming them keeps them
-    from being uploaded and announced a second time.
-    """
-    for name in wanted:
-        number, dash, rest = name.partition(" - ")
-        if not dash or name in have:
-            continue
-        old = f"{number}{PurePosixPath(rest).suffix}"
-        if old in have:
-            await folder.rename(have[old].id, name)
-            have[name] = have.pop(old)
 
 
 def _source(catalog: Any, key: str) -> str:

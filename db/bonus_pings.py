@@ -48,19 +48,6 @@ _ENSURE_PREFERENCES = sql(
     arg=int,
 )
 
-# Used by the v0 import.
-IMPORT_SUBSCRIPTION = sql(
-    t"INSERT INTO bonus_subscriptions (user_id, game, deck_code) VALUES ({1}, {2}, {3}) "
-    t"ON CONFLICT DO NOTHING",
-    args=tuple[int, str, int],
-)
-
-IMPORT_PREFERENCES = sql(
-    t"INSERT INTO bonus_preferences (user_id, start_hours, end_hours) VALUES ({1}, {2}, {3}) "
-    t"ON CONFLICT (user_id) DO NOTHING",
-    args=tuple[int, int, int],
-)
-
 _UNSUBSCRIBE = sql(
     t"DELETE FROM bonus_subscriptions "
     t"WHERE user_id = {1} AND game = {2} AND deck_code = {3} RETURNING true",

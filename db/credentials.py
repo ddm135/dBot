@@ -29,13 +29,6 @@ _SAVE_CREDENTIAL = sql(
     args=tuple[str, RequiredJsonType],
 )
 
-# Also used by the v0 import: existing credentials are kept.
-INSERT_CREDENTIAL_IF_NEW = sql(
-    t"INSERT INTO game_credentials (game, fields) VALUES ({1}, {2}) "
-    t"ON CONFLICT (game) DO NOTHING",
-    args=tuple[str, RequiredJsonType],
-)
-
 _DELETE_CREDENTIAL = sql(
     t"DELETE FROM game_credentials WHERE game = {1} RETURNING true",
     arg=str,

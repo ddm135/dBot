@@ -51,6 +51,7 @@ class Clock(commands.Cog):
 
     @tasks.loop(time=[time(h, m) for h in range(24) for m in range(60)])
     async def tick(self) -> None:
+        """Each minute, show the time in the next zone of the cycle."""
         now = datetime.now(UTC)
         name, tz = ZONES[int(now.timestamp() // 60) % len(ZONES)]
         local = now.astimezone(tz)

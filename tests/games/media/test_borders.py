@@ -1,3 +1,4 @@
+import asyncio
 from types import SimpleNamespace
 
 import discord
@@ -8,7 +9,7 @@ from games.media.drive import FOLDER_MIME, Drive, StoredFile, fingerprint
 from games.media.images import Picture
 from games.registry import GAMES
 from tasks import borders as borders_task
-from tasks.borders import Borders
+from tasks.borders import Borders, _source
 
 BL = GAMES["BL"]
 SM = GAMES["SM"]
@@ -211,6 +212,14 @@ def make(monkeypatch, folder, images, channel, bundles=None):
     return Borders(bot, folder)
 
 
+def recorded(catalog, *numbers):
+    """What Drive holds for these borders once they are uploaded: name -> source."""
+    return {
+        f"{n}.png": fingerprint(_source(catalog, f"Image_ThemeType_{n}_R_Large"))
+        for n in numbers
+    }
+
+
 def limited(*numbers):
     """ThemeData in which every border number belongs to a limited theme."""
     rows = {str(n): {"themeTypeCode": n, "limitedType": 1} for n in numbers}
@@ -237,7 +246,7 @@ async def test_only_borders_missing_from_the_folder_are_uploaded_and_announced(
         }
     )
     folder, images, channel = (
-        FakeFolder(have={"1.png"}),
+        FakeFolder(have=recorded(catalog, 1)),
         FakeImages(missing={"Image_ThemeType_3_R_Large"}),
         Channel(),
     )
@@ -254,6 +263,27 @@ async def test_only_borders_missing_from_the_folder_are_uploaded_and_announced(
     images.asked.clear()
     assert await cog.run_game(data_for(BL, catalog, limited(1, 2, 3))) == 0
     assert images.asked == ["Image_ThemeType_3_R_Large"]
+
+
+async def test_the_task_rests_after_each_border_as_long_as_it_worked(monkeypatch):
+    catalog = FakeCatalog(
+        {f"Image_ThemeType_{n}_R_Large": f"a/{n}.png" for n in (1, 2, 3)}
+    )
+    cog = make(monkeypatch, FakeFolder(), FakeImages(), Channel())
+    cpu = iter([0.0, 2.0, 2.0, 4.0, 4.0, 40.0])  # 2 s, 2 s, then a long 36 s one
+    monkeypatch.setattr(borders_task.time, "process_time", lambda: next(cpu))
+    rests: list[float] = []
+
+    async def rest(seconds):
+        rests.append(seconds)
+
+    monkeypatch.setattr(
+        borders_task,
+        "asyncio",
+        SimpleNamespace(sleep=rest, to_thread=asyncio.to_thread),
+    )
+    assert await cog.run_game(data_for(BL, catalog, limited(1, 2, 3))) == 3
+    assert rests == [2.0, 2.0, borders_task.MAX_REST]  # the last is capped
 
 
 async def test_nothing_is_done_without_a_catalog_borders_or_a_channel(monkeypatch):
@@ -297,17 +327,17 @@ async def test_a_border_republished_under_the_same_name_keeps_the_old_one(
     assert folder.have["1.png"] == fingerprint(now)  # short: Drive limits properties
     assert len(fingerprint(now)) + len("source") <= 124
     assert channel.sent[0].startswith(f"{BL.name}: 1.png (updated)")
-    # Same source now: nothing more to do. A file with no recorded source is
-    # never touched.
+    # Same source now: nothing more to do.
     assert await cog.run_game(data_for(BL, catalog, limited(1, 2, 3))) == 0
-    folder.have = {"1.png": now}  # recorded in full, before sources were shortened
-    assert await cog.run_game(data_for(BL, catalog, limited(1, 2, 3))) == 0
+    # A file that records no source cannot be said to be the current border.
     folder.have = {"1.png": None}
-    assert await cog.run_game(data_for(BL, catalog, limited(1, 2, 3))) == 0
+    folder.renamed.clear()
+    assert await cog.run_game(data_for(BL, catalog, limited(1, 2, 3))) == 1
+    assert folder.renamed == [("1.png", "1 (old).png")]
 
 
 def test_the_old_name_keeps_the_number_in_front():
-    from tasks.borders import _old_name
+    from games.media.borders import old_name as _old_name
 
     assert _old_name("515 - Ponytail.png", set()) == "515 (old) - Ponytail.png"
     assert _old_name("515 - Ponytail.png", {"515 (old) - Ponytail.png"}) == (
@@ -353,16 +383,6 @@ def test_bl_borders_are_the_limited_themes_named_from_the_string_table():
     }
 
 
-async def test_borders_kept_by_number_are_renamed_not_uploaded_again(monkeypatch):
-    catalog = FakeCatalog({"Image_ThemeType_1003_R_Large": "a/1003.png"})
-    folder = FakeFolder(have={"1003.png": None})
-    cog = make(monkeypatch, folder, FakeImages(), Channel())
-    assert await cog.run_game(data_for(BL, catalog, BL_THEMES)) == 0
-    assert folder.renamed == [("1003.png", "1003 - Seed.png")]
-    assert folder.uploads == []
-    assert set(folder.have) == {"1003 - Seed.png"}
-
-
 async def test_the_bundles_of_all_borders_are_downloaded_whatever_drive_has(
     monkeypatch,
 ):
@@ -378,9 +398,7 @@ async def test_the_bundles_of_all_borders_are_downloaded_whatever_drive_has(
     catalog = Catalog(
         {f"Image_ThemeType_{n}_R_Large": f"a/{n}.png" for n in (1, 2, 3, 4)}
     )
-    folder = FakeFolder(
-        have={"1.png": None, "2.png": None, "3.png": None, "4.png": None}
-    )
+    folder = FakeFolder(have=recorded(catalog, 1, 2, 3, 4))
     bundles = FakeBundles()
     cog = make(monkeypatch, folder, FakeImages(), Channel(), bundles)
     assert await cog.run_game(data_for(BL, catalog, limited(1, 2, 3, 4))) == 0
@@ -403,33 +421,3 @@ async def test_only_the_preferred_instance_downloads_and_uploads_borders(monkeyp
     cog.bot.settings.preferred = True
     assert await cog.run_all() is True
     assert [u[1] for u in folder.uploads] == ["1.png"] and bundles.fetched
-
-
-def test_the_migration_plan_sorts_every_file_in_the_folder():
-    from games.media.drive import StoredFile, fingerprint
-    from scripts.migrate_borders import plan
-
-    wanted = {
-        "1 - A.png": "k1",
-        "2 - B.png": "k2",
-        "3 - C.png": "k3",
-        "4 - D.png": "k4",
-        "5 - E.png": "k5",
-        "6 - F.png": "k6",
-    }
-    sources = {name: f"src-{key}" for name, key in wanted.items()}
-    have = {
-        "1.png": StoredFile("a", None),  # kept under its number alone
-        "2 - B.png": StoredFile("b", sources["2 - B.png"]),  # the old long source
-        "3 - C.png": StoredFile("c", fingerprint(sources["3 - C.png"])),  # current
-        "4 - D.png": StoredFile("d", "something else"),  # republished
-        "5 - E.png": StoredFile("e", None),  # no source
-        "4 (old) - D.png": StoredFile("x", None),  # not a border the game has
-    }
-    result = plan(wanted, sources, have)
-    assert result.renames == [("a", "1.png", "1 - A.png")]
-    assert [n for _, n, _ in result.to_fingerprint] == ["2 - B.png"]
-    assert result.current == 1 and result.republished == ["4 - D.png"]
-    assert [n for _, n, _ in result.unknown] == ["1 - A.png", "5 - E.png"]
-    assert result.missing == ["6 - F.png"] and result.extra == 1
-    assert result.pending == 4

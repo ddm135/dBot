@@ -15,13 +15,6 @@ _SET_LIVE_THEME = sql(
     args=tuple[int, str, int],
 )
 
-# Also used by the v0 import: an existing amount is kept.
-INSERT_LIVE_THEME_IF_NEW = sql(
-    t"INSERT INTO live_themes (user_id, game, amount) VALUES ({1}, {2}, {3}) "
-    t"ON CONFLICT (user_id, game) DO NOTHING",
-    args=tuple[int, str, int],
-)
-
 
 class LiveThemes:
     """The most live-theme bonus a user has, per game."""
