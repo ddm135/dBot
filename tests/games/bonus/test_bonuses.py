@@ -11,6 +11,7 @@ from games.bonus.periods import (
     ReleaseBonus,
     anniversary_in_year,
     build_song_periods,
+    deck_artist_codes,
     periods_for,
     song_people,
 )
@@ -556,6 +557,40 @@ def test_a_person_is_named_by_their_codes_when_the_song_has_only_some():
     assert _names(2, tables, index) == ["Irene Dance"]
     assert _names(3, tables, index) == ["Irene Vocal + Irene Dance"]  # in code order
     assert _names(4, tables, index) == ["Irene"]  # all of them: the person
+
+
+def test_codes_of_a_person_in_other_decks_do_not_stop_them_being_named():
+    t = Tables()
+    t.group(1, "D")
+    t.group(2, "Unit")
+    for position, part in enumerate(("Vocal", "Dance", "Rhythm")):
+        t.locale[str(51003001 + position)] = {"koKR": part, "enUS": part}
+    for code, position in ((10, 0), (11, 1), (12, 2)):
+        t.artist(code, "Young K", 1, position=position)
+    t.artist(13, "Young K", 2)  # the same person, in another deck
+    t.song(1, "a", 1, artists=[10, 11, 12])
+    t.song(2, "b", 1, artists=[10, 11])
+    t.song(3, "c", 2, artists=[13])
+    tables = t.as_tables()
+    index = build_deck_index(tables, KST)
+    in_deck = deck_artist_codes(index.songs.values())
+
+    def names(song_code):
+        song = index.songs[song_code]
+        return [
+            p.name
+            for p in song_people(
+                song,
+                tables["ArtistData"],
+                tables["LocaleData"],
+                KST,
+                deck_codes=in_deck[song.deck_code],
+            )
+        ]
+
+    assert names(1) == ["Young K"]
+    assert names(2) == ["Young K Vocal + Young K Dance"]
+    assert names(3) == ["Young K"]
 
 
 def test_songs_with_different_codes_of_a_person_are_separate_entries():

@@ -184,12 +184,14 @@ def song_people(
     languages: Sequence[str] = DEFAULT_LANGUAGES,
     roster: Mapping[PersonKey, frozenset[int]] | None = None,
     positions: Mapping[int, int] = POSITION_LOCALE,
+    deck_codes: frozenset[int] | None = None,
 ) -> list[MemberBonus]:
     """The birthday bonuses a song can earn, with same-person codes merged.
 
     A person is named as themselves when the song has all of their codes, and by
     the codes it has when it has only some (``roster`` is every code of each
     person, from :func:`person_codes`; it is worked out here if not given).
+    ``deck_codes`` (from :func:`deck_artist_codes`) limits that to the song's deck.
     """
     if roster is None:
         roster = person_codes(artists, locale, timezone, rules, languages)
@@ -207,7 +209,9 @@ def song_people(
 
     return [
         MemberBonus(
-            name=_label(p, key, artists, roster, locale, languages, positions),
+            name=_label(
+                p, key, artists, roster, locale, languages, positions, deck_codes
+            ),
             birthday=p.birth,
             percent=p.percent,
             group_code=p.group_code if p.group_code != song.deck_code else None,
@@ -224,9 +228,17 @@ def _label(
     locale: Mapping[str, Entry],
     languages: Sequence[str],
     positions: Mapping[int, int],
+    deck_codes: frozenset[int] | None,
 ) -> str:
-    """The person's name, or the names of the codes the song has if not all of them."""
-    if roster.get(key, frozenset()) <= set(person.codes):
+    """The person's name, or the names of the codes the song has if not all of them.
+
+    ``deck_codes`` limits "all of them" to the codes the song's own deck uses: the
+    same person has other codes in other decks (a solo, a sub-unit), which no song
+    of this deck can have.
+    """
+    everyone = roster.get(key, frozenset())
+    here = everyone if deck_codes is None else everyone & deck_codes
+    if here <= set(person.codes):
         return person.name
     return " + ".join(
         _code_name(artists[str(code)], person.name, locale, languages, positions)
@@ -316,6 +328,14 @@ def periods_for(
     return tuple(periods)
 
 
+def deck_artist_codes(songs: Iterable[Song]) -> dict[int, frozenset[int]]:
+    """The artist codes the songs of each deck have, by deck code."""
+    found: dict[int, set[int]] = defaultdict(set)
+    for song in songs:
+        found[song.deck_code].update(song.artist_codes)
+    return {deck: frozenset(codes) for deck, codes in found.items()}
+
+
 def build_song_periods(
     index: DeckIndex,
     artists: Mapping[str, Entry],
@@ -332,6 +352,7 @@ def build_song_periods(
     """
     years = tuple(years)
     roster = person_codes(artists, locale, index.timezone, rules, languages)
+    in_deck = deck_artist_codes(index.songs.values())
     result: dict[int, SongPeriods] = {}
     for song in index.songs.values():
         if pace is not None:
@@ -339,7 +360,15 @@ def build_song_periods(
         if song.is_hidden:
             continue
         members = song_people(
-            song, artists, locale, index.timezone, rules, languages, roster, positions
+            song,
+            artists,
+            locale,
+            index.timezone,
+            rules,
+            languages,
+            roster,
+            positions,
+            in_deck[song.deck_code],
         )
         periods = periods_for(song, members, years, rules)
         if not periods:
